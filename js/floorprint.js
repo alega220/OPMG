@@ -19,7 +19,7 @@ function buildFloorPrintHtml(site) {
  const posOf = r => { const n = Number(r.position); return isFinite(n) ? n : null; };
  const items = (racks, ln, cols) => {
  const slots = cols.map(() => null), extra = [];
- racks.slice().sort((a, b) => (posOf(a) ?? 1e9) - (posOf(b) ?? 1e9)).forEach(r => { const i = posOf(r) === null ? -1 : cols.indexOf(posOf(r)); if (i >= 0 && !slots[i]) slots[i] = r; else extra.push(r); });
+ racks.slice().sort((a, b) => (posOf(b) ?? 1e9) - (posOf(a) ?? 1e9)).forEach(r => { const i = posOf(r) === null ? -1 : cols.indexOf(posOf(r)); if (i >= 0 && !slots[i]) slots[i] = r; else extra.push(r); });
  return slots.concat(extra).map(r => r ? tile(r, ln) : '<div class="u g"></div>').join('');
  };
  const nAcu = Math.max(0, parseInt(site.hvacUnits, 10) || 0);
@@ -30,9 +30,9 @@ function buildFloorPrintHtml(site) {
  floors.forEach(f => {
  const racks = site.racks.filter(r => !site.floors.length || String(r.floorId) === String(f.id));
  if (!racks.length) return;
- const rows = Array.from(new Set(racks.map(r => r.row || '-'))).sort(rowCompare);
+ const rows = Array.from(new Set(racks.map(r => r.row || '-'))).sort(rowCompare).reverse();
  const cgs = site.cages.filter(c => racks.some(r => r.cageId === c.id));
- const cols = Array.from(new Set(racks.map(posOf).filter(n => n !== null))).sort((a, b) => a - b);
+ const cols = Array.from(new Set(racks.map(posOf).filter(n => n !== null))).sort((a, b) => b - a);
  const HD = `<div class="hd"><div><h1>${esc(site.name)}${f.name ? ' - ' + esc(f.name) : ''}</h1><small>${esc(site.location || '')} &middot; ${racks.length} racks &middot; ${cgs.length} cages</small></div><small>Generated ${esc(new Date().toLocaleString())}</small></div>`;
  const defs = cgs.map(cg => `<div class="cgd" hidden data-id="${esc(String(cg.id))}" data-c="${esc(cageColor(cg))}" data-t="${esc(cg.name + (cg.customer ? ' - ' + cg.customer : ''))}"></div>`).join('');
  const room = `<div class="room">${defs}${acuRow(1, topN)}${rows.map((k, ln) => `<div class="lane"><div class="rl">${esc(k)}</div>${items(racks.filter(r => (r.row || '-') === k), ln, cols)}</div>`).join('')}${acuRow(topN + 1, nAcu)}</div>`;
@@ -49,5 +49,4 @@ function printFloorLayout(site) {
  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 ACTIONS['print-floor'] = () => printFloorLayout(routeSite());
-
 
