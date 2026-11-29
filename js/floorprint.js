@@ -1,49 +1,54 @@
 /* ==========================================================
-   OPMG v2 — printable floor layout (racks with customer names, cages outlined)
-   ========================================================== */
+ OPMG v2 - printable floor plan (racks in rows with ID underneath, customer names in racks,
+ cages as colored boxes, ACU units along the walls, one page per floor)
+ ========================================================== */
 'use strict';
 
 function buildFloorPrintHtml(site) {
-  const cust = r => customerName(r);
-  const col = r => { const c = cust(r); return c ? `hsl(${hashStr(c.toLowerCase()) % 360} 62% 52%)` : '#cbd5e1'; };
-  const tile = r => {
-    const c = cust(r); const empty = !c && !r.devices.length;
-    return `<div class="rk ${empty ? 'e' : ''}" style="--tc:${col(r)}"><span class="rid">${esc(shortRackName(site, r))}</span><span class="rc">${c ? esc(c) : '<i>empty</i>'}</span></div>`;
-  };
-  const items = racks => {
-    const out = []; let curr = null;
-    racks.slice().sort((a, b) => a.position - b.position).forEach(r => {
-      const cg = r.cageId && site.cages.find(c => c.id === r.cageId);
-      if (cg) { if (curr && curr.cage === cg) curr.racks.push(r); else { curr = { cage: cg, racks: [r] }; out.push(curr); } }
-      else { curr = null; out.push({ cage: null, racks: [r] }); }
-    });
-    return out.map(it => it.cage
-      ? `<div class="cg" style="--cc:${esc(it.cage.color || '#6366f1')}"><div class="cgh"><b>${esc(it.cage.name)}</b>${it.cage.customer ? ' · ' + esc(it.cage.customer) : ''}<small>${esc(CAGE_TYPES[it.cage.type] || it.cage.type || '')}</small></div><div class="cgr">${it.racks.map(tile).join('')}</div></div>`
-      : tile(it.racks[0])).join('');
-  };
-  const names = Array.from(new Map(site.racks.filter(r => cust(r)).map(r => [cust(r).toLowerCase(), cust(r)])).values()).sort();
-  const legend = names.map(n => `<span><i style="background:hsl(${hashStr(n.toLowerCase()) % 360} 62% 52%)"></i>${esc(n)}</span>`).join('');
-  const HD = `<div class="hd"><div><h1>${esc(site.name)} · Floor layout</h1><small>${esc(site.location || '')} · ${site.racks.length} racks · ${site.cages.length} cages · dashed outline = cage</small></div><small>Generated ${esc(new Date().toLocaleString())}</small></div>`;
-  const LG = () => `<div class="lg">${legend}</div>`;
-  const floors = site.floors.length ? site.floors : [{ id: null, name: '' }];
-  let body = '';
-  floors.forEach(f => {
-    const racks = site.racks.filter(r => !site.floors.length || String(r.floorId) === String(f.id));
-    if (!racks.length) return;
-    const rows = Array.from(new Set(racks.map(r => r.row || '—'))).sort(rowCompare);
-    body += `<div class="pg">${HD}<div class="area"><div class="fit"><section>${f.name ? `<h2>${esc(f.name)}</h2>` : ''}${rows.map(k => `<div class="lane"><div class="lh">Row ${esc(k)}</div><div class="flow">${items(racks.filter(r => (r.row || '—') === k))}</div></div>`).join('')}</section></div></div>${LG()}</div>`;
-  });
-  const css = `@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font:12px/1.35 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#0f172a;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #2E75B6;padding-bottom:8px;margin-bottom:10px}h1{font-size:22px;margin:0}small{color:#64748b}h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#fff;background:#1F4E78;padding:5px 10px;border-radius:5px;margin:12px 0 8px}.lane{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;break-inside:avoid}.lh{width:54px;flex:none;font-weight:700;color:#475569;padding-top:6px}.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}.rk{width:92px;min-height:54px;border:1.5px solid var(--tc);border-left:6px solid var(--tc);border-radius:5px;padding:4px 6px;background:#fff;display:flex;flex-direction:column;justify-content:space-between}.rk.e{border-style:dashed;color:#94a3b8}.rid{font-weight:700;font-size:11px}.rc{font-size:11px;font-weight:600;word-break:break-word}.rc i{font-weight:400}.cg{border:2px dashed var(--cc);border-radius:8px;padding:4px 6px 6px;background:rgba(0,0,0,.02)}.cgh{font-size:11px;margin-bottom:4px}.cgh small{margin-left:6px}.cgr{display:flex;flex-wrap:wrap;gap:6px}.lg{margin-top:12px;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11px;border-top:1px solid #e2e8f0;padding-top:8px}.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}.bt{position:fixed;right:16px;top:12px;padding:8px 14px;border:0;border-radius:6px;background:#2E75B6;color:#fff;cursor:pointer}body{width:1040px;margin:0 auto}.pg{width:1040px;height:710px;display:flex;flex-direction:column;overflow:hidden;page-break-after:always;break-after:page}.pg:last-of-type{page-break-after:auto;break-after:auto}.area{flex:1;position:relative;overflow:hidden}.fit{position:absolute;left:0;top:0;transform-origin:0 0}.fit h2{margin-top:0}@media print{.bt{display:none}}`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(site.name)} · Floor layout</title><style>${css}</style></head><body>
-  <button class="bt" onclick="window.print()">Print / Save as PDF</button>
-  ${body || '<p>No racks at this site.</p>'}
-  <script>window.addEventListener('load',function(){document.querySelectorAll('.pg').forEach(function(pg){var ar=pg.querySelector('.area'),f=pg.querySelector('.fit'),AW=ar.clientWidth,AH=ar.clientHeight,best=0,bw=AW;[AW,1300,1700,2200,2800,3600].forEach(function(w){f.style.width=w+'px';var sc=Math.min(AW/w,AH/f.scrollHeight,1);if(sc>best){best=sc;bw=w}});f.style.width=bw+'px';f.style.transform='scale('+best+')'});setTimeout(function(){window.print()},400)})<\/script></body></html>`;
+ const cust = r => customerName(r);
+ const hue = c => hashStr(c.toLowerCase()) % 360;
+ const fillOf = r => { const c = cust(r); return c ? `hsl(${hue(c)} 70% 86%)` : '#fff'; };
+ const edgeOf = r => { const c = cust(r); return c ? `hsl(${hue(c)} 65% 38%)` : '#94a3b8'; };
+ const tile = r => {
+ const c = cust(r); const empty = !c && !(r.devices && r.devices.length);
+ return `<div class="u"><div class="rk${empty ? ' e' : ''}" style="background:${fillOf(r)};border-color:${edgeOf(r)}"><span>${c ? esc(c) : ''}</span></div><div class="id">${esc(shortRackName(site, r))}</div></div>`;
+ };
+ const cageColor = cg => cg.color || '#16a34a';
+ const items = racks => {
+ const out = []; let curr = null;
+ racks.slice().sort((a, b) => a.position - b.position).forEach(r => {
+ const cg = r.cageId && site.cages.find(c => c.id === r.cageId);
+ if (cg) { if (curr && curr.cage === cg) curr.racks.push(r); else { curr = { cage: cg, racks: [r] }; out.push(curr); } }
+ else { curr = null; out.push({ cage: null, racks: [r] }); }
+ });
+ return out.map(it => it.cage
+ ? `<div class="cg" style="border-color:${esc(cageColor(it.cage))};background:color-mix(in srgb,${esc(cageColor(it.cage))} 12%,white)"><div class="cgh" style="color:${esc(cageColor(it.cage))}">${esc(it.cage.name)}${it.cage.customer ? ' - ' + esc(it.cage.customer) : ''}</div><div class="cgr">${it.racks.map(tile).join('')}</div></div>`
+ : tile(it.racks[0])).join('');
+ };
+ const names = Array.from(new Map(site.racks.filter(r => cust(r)).map(r => [cust(r).toLowerCase(), cust(r)])).values()).sort();
+ const legend = names.map(n => `<span><i style="background:hsl(${hue(n)} 70% 86%);border-color:hsl(${hue(n)} 65% 38%)"></i>${esc(n)}</span>`).join('');
+ const nAcu = Math.max(0, parseInt(site.hvacUnits, 10) || 0);
+ const acuRow = (from, to) => { let h = ''; for (let i = from; i <= to; i++) h += `<div class="acu">ACU - ${i}</div>`; return h ? `<div class="acus">${h}</div>` : ''; };
+ const topN = Math.ceil(nAcu / 2);
+ const floors = site.floors.length ? site.floors : [{ id: null, name: '' }];
+ let body = '';
+ floors.forEach(f => {
+ const racks = site.racks.filter(r => !site.floors.length || String(r.floorId) === String(f.id));
+ if (!racks.length) return;
+ const rows = Array.from(new Set(racks.map(r => r.row || '-'))).sort(rowCompare);
+ const cgs = site.cages.filter(c => racks.some(r => r.cageId === c.id));
+ const HD = `<div class="hd"><div><h1>${esc(site.name)}${f.name ? ' - ' + esc(f.name) : ''}</h1><small>${esc(site.location || '')} &middot; ${racks.length} racks &middot; ${cgs.length} cages</small></div><small>Generated ${esc(new Date().toLocaleString())}</small></div>`;
+ const room = `<div class="room">${acuRow(1, topN)}${rows.map(k => `<div class="lane">${items(racks.filter(r => (r.row || '-') === k))}</div>`).join('')}${acuRow(topN + 1, nAcu)}</div>`;
+ body += `<div class="pg">${HD}<div class="area"><div class="fit">${room}</div></div><div class="lg">${legend}</div></div>`;
+ });
+ const css = `@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}html,body{margin:0;padding:0}body{font:11px/1.2 Arial,Helvetica,sans-serif;color:#0f172a;-webkit-print-color-adjust:exact;print-color-adjust:exact;width:1100px;margin:0 auto}.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1F4E78;padding-bottom:4px;margin-bottom:6px}h1{font-size:18px;margin:0}small{color:#64748b;font-size:10px}.pg{width:1100px;height:730px;display:flex;flex-direction:column;overflow:hidden;page-break-after:always;break-after:page}.pg:last-of-type{page-break-after:auto;break-after:auto}.area{flex:1;position:relative;overflow:hidden}.fit{position:absolute;left:0;top:0;transform-origin:0 0;display:inline-block}.room{display:inline-block;border:3px solid #334155;padding:14px 18px;background:#fff}.lane{display:flex;gap:6px;align-items:flex-end;white-space:nowrap;margin:0 0 26px}.u{width:30px;flex:none;text-align:center}.rk{width:30px;height:56px;border:1.6px solid;border-radius:2px;display:flex;align-items:center;justify-content:center;overflow:hidden}.rk.e{border-style:dashed}.rk span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:8px;font-weight:700;line-height:1;max-height:52px;overflow:hidden;text-overflow:clip;white-space:nowrap}.id{font-size:7.5px;margin-top:2px;color:#0f172a;white-space:nowrap}.cg{border:2px solid;border-radius:3px;padding:2px 3px 2px;display:flex;flex-direction:column;flex:none}.cgh{font-size:8px;font-weight:700;margin-bottom:2px;white-space:nowrap}.cgr{display:flex;gap:6px}.acus{display:flex;justify-content:space-around;gap:20px;margin:0 40px 22px}.acu{border:2px solid #16a34a;color:#15803d;font-size:9px;font-weight:700;padding:8px 40px;text-align:center;background:#f0fdf4;white-space:nowrap}.lane+.acus{margin:0 40px 0}.lg{margin-top:6px;display:flex;flex-wrap:wrap;gap:3px 12px;font-size:10px;border-top:1px solid #cbd5e1;padding-top:5px}.lg i{display:inline-block;width:10px;height:10px;border:1.5px solid;margin-right:4px;vertical-align:-1px}.bt{position:fixed;right:16px;top:12px;padding:8px 14px;border:0;border-radius:6px;background:#2E75B6;color:#fff;cursor:pointer}@media print{.bt{display:none}}`;
+ const js = `window.addEventListener('load',function(){document.querySelectorAll('.pg').forEach(function(pg){var ar=pg.querySelector('.area'),f=pg.querySelector('.fit'),AW=ar.clientWidth,AH=ar.clientHeight,w=f.offsetWidth,h=f.offsetHeight,sc=Math.min(AW/w,AH/h,1.6);f.style.transform='scale('+sc+')';f.style.left=Math.max(0,(AW-w*sc)/2)+'px'});setTimeout(function(){window.print()},400)})`;
+ return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(site.name)} - Floor layout</title><style>${css}</style></head><body><button class="bt" onclick="window.print()">Print / Save as PDF</button>${body || '<p>No racks at this site.</p>'}<script>${js}<\/script></body></html>`;
 }
 function printFloorLayout(site) {
-  const url = URL.createObjectURL(new Blob([buildFloorPrintHtml(site)], { type: 'text/html' }));
-  const w = window.open(url, '_blank');
-  if (!w) toast('Pop-up blocked. Allow pop-ups for this page and try again.', true);
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+ const url = URL.createObjectURL(new Blob([buildFloorPrintHtml(site)], { type: 'text/html' }));
+ const w = window.open(url, '_blank');
+ if (!w) toast('Pop-up blocked. Allow pop-ups for this page and try again.', true);
+ setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 ACTIONS['print-floor'] = () => printFloorLayout(routeSite());
-
